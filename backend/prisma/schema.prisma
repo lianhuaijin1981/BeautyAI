@@ -1,0 +1,584 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==================== 用户与认证 ====================
+
+model User {
+  id          String   @id @default(uuid())
+  phone       String   @unique
+  password    String
+  role        Role     @default(CLIENT)
+  status      Status   @default(ACTIVE)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  lastLoginAt DateTime? @map("last_login_at")
+
+  // Relations
+  client      Client?
+  beautician  Beautician?
+  admin       Admin?
+  boss        Boss?
+  refreshTokens RefreshToken[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String   @map("user_id")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("refresh_tokens")
+}
+
+// ==================== 客户 ====================
+
+model Client {
+  id          String   @id @default(uuid())
+  userId      String   @unique @map("user_id")
+  name        String
+  avatar      String?
+  skinType    String?  @map("skin_type")
+  preferences Json?    // 服务偏好
+  allergies   String[]
+  memberLevel Int      @default(0) @map("member_level")
+  totalSpent  Decimal  @default(0) @map("total_spent") @db.Decimal(10, 2)
+  visitCount  Int      @default(0) @map("visit_count")
+  lastVisitAt DateTime? @map("last_visit_at")
+  tags        String[]
+  notes       String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  appointments Appointment[]
+  orders       Order[]
+  reviews      Review[]
+  surveys      Survey[]
+  coupons      ClientCoupon[]
+  churnRisk    ChurnRisk?
+
+  @@map("clients")
+}
+
+// ==================== 美容师 ====================
+
+model Beautician {
+  id           String   @id @default(uuid())
+  userId       String   @unique @map("user_id")
+  name         String
+  avatar       String?
+  bio          String?
+  specialties  String[]
+  certificates String[]
+  baseSalary   Decimal  @default(3000) @map("base_salary") @db.Decimal(10, 2)
+  commissionRate Decimal @default(0.15) @map("commission_rate") @db.Decimal(5, 4)
+  rating       Decimal  @default(5.0) @db.Decimal(3, 2)
+  reviewCount  Int      @default(0) @map("review_count")
+  status       Status   @default(ACTIVE)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  schedules     Schedule[]
+  appointments  Appointment[]
+  reviews       Review[]
+  attendances   Attendance[]
+  performances  Performance[]
+  payrolls      Payroll[]
+  followUps     FollowUp[]
+
+  @@map("beauticians")
+}
+
+// ==================== 管理员 ====================
+
+model Admin {
+  id        String   @id @default(uuid())
+  userId    String   @unique @map("user_id")
+  name      String
+  email     String?
+  permissions Json   @default("[]")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("admins")
+}
+
+// ==================== 老板 ====================
+
+model Boss {
+  id        String   @id @default(uuid())
+  userId    String   @unique @map("user_id")
+  name      String
+  storeName String   @map("store_name")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("bosses")
+}
+
+// ==================== 服务项目 ====================
+
+model Service {
+  id          String   @id @default(uuid())
+  name        String
+  category    String
+  price       Decimal  @db.Decimal(10, 2)
+  duration    Int      // 分钟
+  description String?
+  image       String?
+  targetAudience String? @map("target_audience")
+  isActive    Boolean  @default(true) @map("is_active")
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  appointments Appointment[]
+  orderItems   OrderItem[]
+  analytics    ServiceAnalytic[]
+
+  @@map("services")
+}
+
+// ==================== 排班 ====================
+
+model Schedule {
+  id           String   @id @default(uuid())
+  beauticianId String   @map("beautician_id")
+  date         DateTime @db.Date
+  startTime    String   @map("start_time") // HH:mm
+  endTime      String   @map("end_time")   // HH:mm
+  isAvailable  Boolean  @default(true) @map("is_available")
+  isRest       Boolean  @default(false)
+  changeRequest Json?   @map("change_request")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  beautician Beautician @relation(fields: [beauticianId], references: [id], onDelete: Cascade)
+
+  @@unique([beauticianId, date, startTime])
+  @@map("schedules")
+}
+
+// ==================== 预约 ====================
+
+model Appointment {
+  id           String            @id @default(uuid())
+  clientId     String            @map("client_id")
+  beauticianId String            @map("beautician_id")
+  serviceId    String            @map("service_id")
+  date         DateTime          @db.Date
+  startTime    String            @map("start_time")
+  endTime      String            @map("end_time")
+  status       AppointmentStatus @default(PENDING)
+  notes        String?
+  skinNotes    String?           @map("skin_notes")
+  verifyCode   String?           @map("verify_code")
+  verifiedAt   DateTime?         @map("verified_at")
+  cancelledReason String?        @map("cancelled_reason")
+  createdAt    DateTime          @default(now()) @map("created_at")
+  updatedAt    DateTime          @updatedAt @map("updated_at")
+
+  client     Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  beautician Beautician  @relation(fields: [beauticianId], references: [id], onDelete: Cascade)
+  service    Service     @relation(fields: [serviceId], references: [id])
+  review     Review?
+  order      Order?
+
+  @@map("appointments")
+}
+
+// ==================== 订单 ====================
+
+model Order {
+  id            String      @id @default(uuid())
+  appointmentId String?     @unique @map("appointment_id")
+  clientId      String      @map("client_id")
+  beauticianId  String      @map("beautician_id")
+  totalAmount   Decimal     @map("total_amount") @db.Decimal(10, 2)
+  discountAmount Decimal    @default(0) @map("discount_amount") @db.Decimal(10, 2)
+  finalAmount   Decimal     @map("final_amount") @db.Decimal(10, 2)
+  status        OrderStatus @default(PENDING)
+  paidAt        DateTime?   @map("paid_at")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+
+  client      Client       @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  beautician  Beautician?  @relation(fields: [beauticianId], references: [id])
+  appointment Appointment? @relation(fields: [appointmentId], references: [id])
+  items       OrderItem[]
+  couponUsage CouponUsage?
+
+  @@map("orders")
+}
+
+model OrderItem {
+  id        String  @id @default(uuid())
+  orderId   String  @map("order_id")
+  serviceId String  @map("service_id")
+  quantity  Int     @default(1)
+  unitPrice Decimal @db.Decimal(10, 2)
+  subtotal  Decimal @db.Decimal(10, 2)
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  service Service @relation(fields: [serviceId], references: [id])
+
+  @@map("order_items")
+}
+
+// ==================== 评价 ====================
+
+model Review {
+  id           String   @id @default(uuid())
+  appointmentId String  @unique @map("appointment_id")
+  clientId     String   @map("client_id")
+  beauticianId String   @map("beautician_id")
+  rating       Int
+  content      String?
+  images       String[]
+  reply        String?
+  repliedAt    DateTime? @map("replied_at")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  client      Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  beautician  Beautician  @relation(fields: [beauticianId], references: [id], onDelete: Cascade)
+
+  @@map("reviews")
+}
+
+// ==================== 优惠券 ====================
+
+model Coupon {
+  id          String    @id @default(uuid())
+  name        String
+  type        CouponType
+  value       Decimal   @db.Decimal(10, 2)
+  minSpend    Decimal?  @map("min_spend") @db.Decimal(10, 2)
+  maxDiscount Decimal?  @map("max_discount") @db.Decimal(10, 2)
+  startDate   DateTime  @map("start_date")
+  endDate     DateTime  @map("end_date")
+  totalCount  Int       @map("total_count")
+  usedCount   Int       @default(0) @map("used_count")
+  isActive    Boolean   @default(true) @map("is_active")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  clientCoupons ClientCoupon[]
+  usages        CouponUsage[]
+
+  @@map("coupons")
+}
+
+model ClientCoupon {
+  id        String    @id @default(uuid())
+  clientId  String    @map("client_id")
+  couponId  String    @map("coupon_id")
+  usedAt    DateTime? @map("used_at")
+  expiredAt DateTime  @map("expired_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  coupon Coupon @relation(fields: [couponId], references: [id], onDelete: Cascade)
+
+  @@unique([clientId, couponId])
+  @@map("client_coupons")
+}
+
+model CouponUsage {
+  id        String   @id @default(uuid())
+  orderId   String   @unique @map("order_id")
+  couponId  String   @map("coupon_id")
+  discount  Decimal  @db.Decimal(10, 2)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  order  Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  coupon Coupon @relation(fields: [couponId], references: [id])
+
+  @@map("coupon_usages")
+}
+
+// ==================== 活动 ====================
+
+model Activity {
+  id          String   @id @default(uuid())
+  name        String
+  type        String   // DISCOUNT, FULL_REDUCTION, NEW_CLIENT, etc.
+  description String?
+  rules       Json?
+  banner      String?
+  startDate   DateTime @map("start_date")
+  endDate     DateTime @map("end_date")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("activities")
+}
+
+// ==================== 考勤 ====================
+
+model Attendance {
+  id           String           @id @default(uuid())
+  beauticianId String           @map("beautician_id")
+  date         DateTime         @db.Date
+  checkIn      DateTime?        @map("check_in")
+  checkInLocation Json?         @map("check_in_location")
+  checkOut     DateTime?        @map("check_out")
+  checkOutLocation Json?        @map("check_out_location")
+  status       AttendanceStatus @default(NORMAL)
+  workHours    Decimal?         @map("work_hours") @db.Decimal(4, 2)
+  exceptionRequests Json[]      @map("exception_requests")
+  createdAt    DateTime         @default(now()) @map("created_at")
+  updatedAt    DateTime         @updatedAt @map("updated_at")
+
+  beautician Beautician @relation(fields: [beauticianId], references: [id], onDelete: Cascade)
+
+  @@unique([beauticianId, date])
+  @@map("attendances")
+}
+
+// ==================== 绩效 ====================
+
+model Performance {
+  id           String   @id @default(uuid())
+  beauticianId String   @map("beautician_id")
+  period       String   // YYYY-MM
+  serviceCount Int      @default(0) @map("service_count")
+  revenue      Decimal  @default(0) @db.Decimal(10, 2)
+  avgRating    Decimal  @default(5) @map("avg_rating") @db.Decimal(3, 2)
+  score        Int      @default(100)
+  level        String   @default("A")
+  details      Json?
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  beautician Beautician @relation(fields: [beauticianId], references: [id], onDelete: Cascade)
+
+  @@unique([beauticianId, period])
+  @@map("performances")
+}
+
+// ==================== 工资 ====================
+
+model Payroll {
+  id              String   @id @default(uuid())
+  beauticianId    String   @map("beautician_id")
+  period          String   // YYYY-MM
+  baseSalary      Decimal  @map("base_salary") @db.Decimal(10, 2)
+  performancePay  Decimal  @default(0) @map("performance_pay") @db.Decimal(10, 2)
+  commission      Decimal  @default(0) @db.Decimal(10, 2)
+  bonus           Decimal  @default(0) @db.Decimal(10, 2)
+  deductions      Decimal  @default(0) @db.Decimal(10, 2)
+  totalSalary     Decimal  @map("total_salary") @db.Decimal(10, 2)
+  status          PayrollStatus @default(DRAFT)
+  paidAt          DateTime? @map("paid_at")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  beautician Beautician @relation(fields: [beauticianId], references: [id], onDelete: Cascade)
+
+  @@unique([beauticianId, period])
+  @@map("payrolls")
+}
+
+// ==================== 满意度 ====================
+
+model Survey {
+  id        String   @id @default(uuid())
+  clientId  String   @map("client_id")
+  rating    Int
+  content   String?
+  categories Json    @map("service_rating") // {service:5, environment:4, attitude:5, effect:4}
+  status    SurveyStatus @default(SUBMITTED)
+  reply     String?
+  repliedAt DateTime? @map("replied_at")
+  handlerId String?  @map("handler_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@map("surveys")
+}
+
+// ==================== 流失风险 ====================
+
+model ChurnRisk {
+  id              String   @id @default(uuid())
+  clientId        String   @unique @map("client_id")
+  riskScore       Int      @map("risk_score") // 0-100
+  riskLevel       String   @map("risk_level") // LOW, MEDIUM, HIGH
+  lastVisitDays   Int      @map("last_visit_days")
+  visitFrequency  Decimal  @map("visit_frequency") @db.Decimal(5, 2)
+  avgSatisfaction Decimal  @map("avg_satisfaction") @db.Decimal(3, 2)
+  aiTag           String   @map("ai_tag") // 谨慎挽留, 重点维护, 沉睡激活
+  recoveryStrategy Json?   @map("recovery_strategy")
+  assignedTo      String?  @map("assigned_to")
+  followUpStatus  String   @default("PENDING") @map("follow_up_status")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@map("churn_risks")
+}
+
+model FollowUp {
+  id           String   @id @default(uuid())
+  clientId     String   @map("client_id")
+  beauticianId String   @map("beautician_id")
+  type         String   // PHONE, WECHAT, SMS, VISIT
+  content      String
+  result       String?
+  status       String   @default("PENDING")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  beautician Beautician @relation(fields: [beauticianId], references: [id])
+
+  @@map("follow_ups")
+}
+
+// ==================== 运营分析 ====================
+
+model ServiceAnalytic {
+  id        String   @id @default(uuid())
+  serviceId String   @map("service_id")
+  period    String   // YYYY-MM-DD or YYYY-MM
+  bookings  Int      @default(0)
+  revenue   Decimal  @default(0) @db.Decimal(10, 2)
+  rating    Decimal? @db.Decimal(3, 2)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@unique([serviceId, period])
+  @@map("service_analytics")
+}
+
+// ==================== 系统设置 ====================
+
+model SystemSetting {
+  id    String @id @default(uuid())
+  key   String @unique
+  value Json
+  group String @default("general")
+  desc  String?
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("system_settings")
+}
+
+// ==================== AI 决策记录 ====================
+
+model AiDecision {
+  id          String   @id @default(uuid())
+  type        String   // BRIEFING, WARNING, SUGGESTION, CHAT
+  title       String
+  content     Json     // 结构化AI建议
+  status      String   @default("NEW") // NEW, PUSHED, EXECUTING, DONE
+  pushedAt    DateTime? @map("pushed_at")
+  executedAt  DateTime? @map("executed_at")
+  effectiveness Json?   @map("effectiveness")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("ai_decisions")
+}
+
+model AiChat {
+  id        String   @id @default(uuid())
+  sessionId String   @map("session_id")
+  role      String   // USER, AI
+  content   String
+  metadata  Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("ai_chats")
+}
+
+// ==================== 操作日志 ====================
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?  @map("user_id")
+  action    String
+  resource  String
+  details   Json?
+  ip        String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("audit_logs")
+}
+
+// ==================== 枚举 ====================
+
+enum Role {
+  CLIENT
+  BEAUTICIAN
+  ADMIN
+  BOSS
+}
+
+enum Status {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  VERIFIED
+  CANCELLED
+  EXPIRED
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  COMPLETED
+  REFUNDED
+  CANCELLED
+}
+
+enum CouponType {
+  PERCENTAGE
+  FIXED_AMOUNT
+  FULL_REDUCTION
+}
+
+enum AttendanceStatus {
+  NORMAL
+  LATE
+  EARLY_LEAVE
+  ABSENT
+  LEAVE
+  MAKEUP
+  OVERTIME
+}
+
+enum PayrollStatus {
+  DRAFT
+  CONFIRMED
+  PAID
+}
+
+enum SurveyStatus {
+  SUBMITTED
+  PROCESSING
+  RESOLVED
+}

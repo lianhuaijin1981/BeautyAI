@@ -1,0 +1,32 @@
+module.exports = {
+  moduleFileExtensions: ['js', 'json', 'ts'],
+  rootDir: 'src',
+  testRegex: '.*\\.spec\\.ts$',
+  transform: {
+    '^.+\\.(t|j)s$': 'ts-jest',
+  },
+  collectCoverageFrom: [
+    '**/*.(t|j)s',
+    '!**/node_modules/**',
+    '!**/dist/**',
+    '!**/*.module.ts',
+    '!**/main.ts',
+    '!**/prisma/**',
+    '!**/config/**',
+  ],
+  coverageDirectory: '../coverage',
+  coverageReporters: ['text', 'text-summary', 'lcov', 'html'],
+  testEnvironment: 'node',
+  setupFilesAfterEnv: ['../test/setup.ts'],
+  moduleNameMapping: {
+    '^@/(.*)$': '<rootDir>/$1',
+    '^@cache/(.*)$': '<rootDir>/cache/$1',
+    '^@config/(.*)$': '<rootDir>/config/$1',
+    '^@export/(.*)$': '<rootDir>/export/$1',
+  },
+  verbose: true,
+  testTimeout: 30000,
+  bail: 1,
+  clearMocks: true,
+  restoreMocks: true,
+};
