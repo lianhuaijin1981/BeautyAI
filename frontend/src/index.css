@@ -1,0 +1,138 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 0 0% 7%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 7%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 7%;
+    --primary: 330 75% 57%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 0 0% 98%;
+    --secondary-foreground: 0 0% 7%;
+    --muted: 0 0% 98%;
+    --muted-foreground: 0 0% 33%;
+    --accent: 0 0% 98%;
+    --accent-foreground: 0 0% 7%;
+    --destructive: 349 100% 62%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 0 0% 87%;
+    --input: 0 0% 87%;
+    --ring: 330 75% 57%;
+    --radius: 0.75rem;
+    --sidebar-background: 0 0% 98%;
+    --sidebar-foreground: 240 5.3% 26.1%;
+    --sidebar-primary: 240 5.9% 10%;
+    --sidebar-primary-foreground: 0 0% 98%;
+    --sidebar-accent: 240 4.8% 95.9%;
+    --sidebar-accent-foreground: 240 5.9% 10%;
+    --sidebar-border: 220 13% 91%;
+    --sidebar-ring: 217.2 91.2% 59.8%;
+  }
+
+  .dark {
+    --background: 245 25% 15%;
+    --foreground: 0 0% 100%;
+    --card: 245 20% 20%;
+    --card-foreground: 0 0% 100%;
+    --popover: 245 20% 20%;
+    --popover-foreground: 0 0% 100%;
+    --primary: 234 100% 74%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 245 15% 25%;
+    --secondary-foreground: 0 0% 100%;
+    --muted: 245 15% 25%;
+    --muted-foreground: 0 0% 64%;
+    --accent: 245 15% 25%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 349 100% 62%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 245 15% 30%;
+    --input: 245 15% 30%;
+    --ring: 234 100% 74%;
+    --sidebar-background: 245 25% 10%;
+    --sidebar-foreground: 0 0% 96%;
+    --sidebar-primary: 234 100% 74%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 245 15% 20%;
+    --sidebar-accent-foreground: 0 0% 96%;
+    --sidebar-border: 245 15% 20%;
+    --sidebar-ring: 234 100% 74%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-background text-foreground font-body;
+    letter-spacing: -0.02em;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-display;
+  }
+
+  code, pre {
+    @apply font-mono;
+  }
+}
+
+@layer components {
+  .pill-btn {
+    @apply inline-flex items-center justify-center rounded-full px-6 py-2 text-sm font-body transition-all duration-300 ease-out border border-border-light cursor-pointer;
+  }
+
+  .pill-btn:hover {
+    @apply bg-brand text-white border-brand;
+  }
+
+  .pill-btn-active {
+    @apply bg-brand text-white border-brand;
+  }
+
+  .pill-btn-ai {
+    @apply inline-flex items-center justify-center rounded-full px-6 py-2 text-sm font-body transition-all duration-300 ease-out bg-ai-btn text-white border-transparent cursor-pointer;
+  }
+
+  .pill-btn-ai:hover {
+    @apply opacity-90;
+  }
+
+  .section-pill {
+    @apply inline-flex items-center rounded-full px-4 py-1.5 text-xs font-mono uppercase tracking-[0.05em] border border-border-light;
+  }
+
+  .gradient-text {
+    background: linear-gradient(to right, #e04496, #FDD7FF);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .ai-gradient-strip {
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+    background: linear-gradient(90deg, #F72585, #7A8BFF, #4ECDC4);
+  }
+
+  .card-shadow {
+    box-shadow: 0 4px 24px rgba(0,0,0,0.06);
+  }
+
+  .card-shadow-dark {
+    box-shadow: 0 4px 24px rgba(0,0,0,0.2);
+  }
+}
